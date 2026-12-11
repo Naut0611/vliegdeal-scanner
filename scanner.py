@@ -339,7 +339,7 @@ def load_subscriber_wensen(client):
         return []
     return fetch_all(lambda: client.table("subscribers").select(
         "id, origin_airport, origin_airports, region, countries, period_from, period_to"
-    ))
+    ).not_.is_("confirmed_at", "null"))   # alleen bevestigde aanmeldingen (migratie 018)
 
 
 def maak_subscriber_prioriteit_fn(subscribers, land_per_iata):
