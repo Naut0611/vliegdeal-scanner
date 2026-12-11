@@ -265,10 +265,20 @@ def load_last_scanned(client, route_ids):
     route_per_id = {rid: od for od, rid in route_ids.items()}
     sinds = (datetime.now(timezone.utc) - timedelta(days=LOOKBACK_DAYS)).isoformat()
     laatste = {}
+    # Sorteren op `id` met een filter op `scanned_at` liet Postgres de hele id-index aflopen
+    # (recente rijen hebben de hoogste id's) -> statement timeout (57014) bij elke start. De
+    # scanned_at-index vindt razendsnel de eerste rij binnen het venster; vanaf die id pagineren.
+    eerste = (
+        client.table("scans").select("id").gte("scanned_at", sinds)
+        .order("scanned_at").limit(1).execute().data
+    )
+    if not eerste:
+        return laatste
     rijen = fetch_all(
         lambda: client.table("scans")
         .select("id, route_id, depart_date, return_date, cabin_class, scanned_at")
-        .gte("scanned_at", sinds)
+        .gte("scanned_at", sinds),
+        start_after=eerste[0]["id"] - 1,
     )
     for r in rijen:
         od = route_per_id.get(r["route_id"])

@@ -34,7 +34,7 @@ def get_client() -> Client:
     )
 
 
-def fetch_all(build_query, order_by="id"):
+def fetch_all(build_query, order_by="id", start_after=None):
     """
     Haalt ALLE rijen van een query op, pagina voor pagina.
 
@@ -42,11 +42,13 @@ def fetch_all(build_query, order_by="id"):
     `lambda: client.table("scans").select("*").eq("is_deal", True)`. De query
     moet een stabiele volgorde hebben; we sorteren op `order_by` (standaard de
     kolom `id`, behalve bij `destinations`, waar `iata` de primary key is).
+    `start_after`: begin de keyset-paginering na deze waarde van `order_by`, zodat Postgres
+    niet vanaf het begin van de id-index hoeft te lopen (zie scanner.py's load_last_scanned).
     """
     # Keyset-paginering (`order_by > laatste waarde`) i.p.v. range/offset: een offset laat
     # Postgres elke pagina alle voorgaande rijen opnieuw doorlopen, wat bij een grote
     # `scans`-tabel op een statement timeout (57014) uitliep.
-    rijen, laatste = [], None
+    rijen, laatste = [], start_after
     while True:
         q = build_query()
         if laatste is not None:
